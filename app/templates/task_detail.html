@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ task_list.list_title }} - Task Master{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Header Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div>
+                    <a href="{{ url_for('tasks.view_list') }}" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-arrow-left"></i> Back to Lists
+                    </a>
+                </div>
+            </div>
+            <h1 class="text-white mb-1">
+                <i class="fas fa-tasks"></i> {{ task_list.list_title }}
+            </h1>
+            <p class="text-white-50">
+                <i class="fas fa-calendar"></i> Created: {{ task_list.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    {% set stats = task_list.get_stats() %}
+    <div class="row mb-4">
+        <div class="col-md-3 col-6 mb-3">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <div class="fs-4 fw-bold text-primary">{{ stats.total }}</div>
+                    <p class="text-muted mb-0">Total Tasks</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <div class="fs-4 fw-bold text-success">{{ stats.done }}</div>
+                    <p class="text-muted mb-0">Completed</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <div class="fs-4 fw-bold text-warning">{{ stats.working }}</div>
+                    <p class="text-muted mb-0">In Progress</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <div class="fs-4 fw-bold text-danger">{{ stats.pending }}</div>
+                    <p class="text-muted mb-0">Pending</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    {% if stats.total > 0 %}
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">Completion Progress</h5>
+                    <span class="badge bg-primary">{{ stats.progress }}%</span>
+                </div>
+                <div class="progress" style="height: 2rem;">
+                    <div 
+                        class="progress-bar" 
+                        role="progressbar" 
+                        style="width: {{ stats.progress }}%"
+                        aria-valuenow="{{ stats.progress }}" 
+                        aria-valuemin="0" 
+                        aria-valuemax="100"
+                    >
+                        <span class="fw-bold">Completed: {{ stats.done }}/{{ stats.total }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Add New Task Form -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">
+                <i class="fas fa-plus-circle"></i> Add New Task
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('tasks.add_task_to_list', list_id=task_list.id) }}">
+                <div class="input-group">
+                    <input 
+                        type="text" 
+                        class="form-control" 
+                        name="title" 
+                        placeholder="What needs to be done?" 
+                        required
+                        maxlength="100"
+                        autofocus
+                    >
+                    <button type="submit" class="btn btn-success" id="button-addon2">
+                        <i class="fas fa-plus"></i> Add Task
+                    </button>
+                </div>
+                <small class="text-muted d-block mt-2">Press Enter or click Add Task</small>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tasks Display -->
+    {% if task_list.tasks %}
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-list-check"></i> Tasks ({{ task_list.tasks|length }})
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% set tasks_by_status = {'Done': [], 'working': [], 'Pending': []} %}
+                    {% for task in task_list.tasks %}
+                        {% if task_by_status.update({task.status: tasks_by_status[task.status] + [task]}) %}{% endif %}
+                    {% endfor %}
+
+                    <!-- Pending Tasks -->
+                    {% if tasks_by_status['Pending'] %}
+                        {% for task in tasks_by_status['Pending'] %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center p-3 border-left-danger">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <i class="fas fa-circle text-danger"></i>
+                                        <span>{{ task.title }}</span>
+                                    </h6>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock"></i> Created: {{ task.created_at.strftime('%b %d') }}
+                                    </small>
+                                </div>
+                                <span class="badge bg-danger ms-2">Pending</span>
+                                <div class="ms-2">
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.toggle_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                    >
+                                        <button 
+                                            type="submit" 
+                                            class="btn btn-sm btn-outline-primary"
+                                            title="Move to Working"
+                                        >
+                                            <i class="fas fa-arrow-right"></i>
+                                        </button>
+                                    </form>
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.delete_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                        onsubmit="return confirm('Delete this task?');"
+                                    >
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <!-- Working Tasks -->
+                    {% if tasks_by_status['working'] %}
+                        {% for task in tasks_by_status['working'] %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center p-3 border-left-warning">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <i class="fas fa-hourglass-half text-warning"></i>
+                                        <strong>{{ task.title }}</strong>
+                                    </h6>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock"></i> Created: {{ task.created_at.strftime('%b %d') }}
+                                    </small>
+                                </div>
+                                <span class="badge bg-warning text-dark ms-2">In Progress</span>
+                                <div class="ms-2">
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.toggle_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                    >
+                                        <button 
+                                            type="submit" 
+                                            class="btn btn-sm btn-outline-success"
+                                            title="Mark as Done"
+                                        >
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.delete_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                        onsubmit="return confirm('Delete this task?');"
+                                    >
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <!-- Done Tasks -->
+                    {% if tasks_by_status['Done'] %}
+                        {% for task in tasks_by_status['Done'] %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center p-3 border-left-success" style="background-color: #f0f7f4;">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <i class="fas fa-check-circle text-success"></i>
+                                        <span class="text-muted"><s>{{ task.title }}</s></span>
+                                    </h6>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock"></i> Created: {{ task.created_at.strftime('%b %d') }}
+                                    </small>
+                                </div>
+                                <span class="badge bg-success ms-2">Done</span>
+                                <div class="ms-2">
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.toggle_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                    >
+                                        <button 
+                                            type="submit" 
+                                            class="btn btn-sm btn-outline-secondary"
+                                            title="Revert to Pending"
+                                        >
+                                            <i class="fas fa-undo"></i>
+                                        </button>
+                                    </form>
+                                    <form 
+                                        method="POST" 
+                                        action="{{ url_for('tasks.delete_task', task_id=task.id) }}" 
+                                        style="display: inline;"
+                                        onsubmit="return confirm('Delete this task?');"
+                                    >
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="alert alert-info text-center" role="alert">
+            <i class="fas fa-tasks fa-2x mb-3 d-block"></i>
+            <h5>No tasks yet</h5>
+            <p class="mb-0">Add your first task above to get started!</p>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+    .border-left-danger {
+        border-left: 4px solid #dc3545;
+    }
+
+    .border-left-warning {
+        border-left: 4px solid #ffc107;
+    }
+
+    .border-left-success {
+        border-left: 4px solid #28a745;
+    }
+
+    .text-white-50 {
+        color: rgba(255, 255, 255, 0.5);
+    }
+</style>
+{% endblock %}

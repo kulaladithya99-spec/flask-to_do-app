@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}My Task Lists - Task Master{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-5">
+        <div class="col-12">
+            <h1 class="text-white mb-1">
+                <i class="fas fa-list-ul"></i> My Task Lists
+            </h1>
+            <p class="text-white-50">Organize and manage your tasks efficiently</p>
+        </div>
+    </div>
+
+    <!-- Create New Task List Form -->
+    <div class="row mb-5">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-plus-circle"></i> Create New List
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('tasks.create_list') }}">
+                        <div class="form-group mb-3">
+                            <label for="list_title" class="form-label">List Title</label>
+                            <input 
+                                type="text" 
+                                class="form-control" 
+                                id="list_title" 
+                                name="list_title" 
+                                placeholder="e.g., Work Tasks, Shopping, etc." 
+                                required
+                                maxlength="100"
+                            >
+                            <small class="text-muted">Max 100 characters</small>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fas fa-plus"></i> Create List
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Display All Task Lists -->
+    {% if task_lists %}
+        <div class="row">
+            {% for task_list in task_lists %}
+                {% set stats = task_list.get_stats() %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-tasks"></i> {{ task_list.list_title }}
+                            </h5>
+                            <small class="text-light">
+                                <i class="fas fa-calendar"></i> {{ task_list.created_at.strftime('%b %d, %Y') }}
+                            </small>
+                        </div>
+                        <div class="card-body">
+                            <!-- Task Statistics Grid -->
+                            <div class="row text-center mb-3">
+                                <div class="col-6 mb-2">
+                                    <div class="p-2 bg-light rounded">
+                                        <div class="fs-5 fw-bold text-primary">{{ stats.total }}</div>
+                                        <small class="text-muted">Total</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="p-2 bg-light rounded">
+                                        <div class="fs-5 fw-bold text-success">{{ stats.done }}</div>
+                                        <small class="text-muted">Done</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="p-2 bg-light rounded">
+                                        <div class="fs-5 fw-bold text-warning">{{ stats.working }}</div>
+                                        <small class="text-muted">Working</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="p-2 bg-light rounded">
+                                        <div class="fs-5 fw-bold text-danger">{{ stats.pending }}</div>
+                                        <small class="text-muted">Pending</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Progress Bar -->
+                            {% if stats.total > 0 %}
+                                <div class="mb-3">
+                                    <small class="d-block mb-2">Progress: <strong>{{ stats.progress }}%</strong></small>
+                                    <div class="progress" style="height: 8px;">
+                                        <div 
+                                            class="progress-bar" 
+                                            role="progressbar" 
+                                            style="width: {{ stats.progress }}%"
+                                            aria-valuenow="{{ stats.progress }}" 
+                                            aria-valuemin="0" 
+                                            aria-valuemax="100"
+                                        ></div>
+                                    </div>
+                                </div>
+                            {% endif %}
+
+                            <!-- Recent Tasks Preview -->
+                            {% if task_list.tasks %}
+                                <div class="mb-3">
+                                    <small class="d-block fw-bold mb-2">Recent Tasks:</small>
+                                    <ul class="list-unstyled small">
+                                        {% for task in task_list.tasks[:3] %}
+                                            <li class="mb-1">
+                                                {% if task.status == 'Done' %}
+                                                    <i class="fas fa-check-circle text-success"></i>
+                                                    <span class="text-muted"><s>{{ task.title[:30] }}{% if task.title|length > 30 %}...{% endif %}</s></span>
+                                                {% elif task.status == 'working' %}
+                                                    <i class="fas fa-hourglass-half text-warning"></i>
+                                                    <span>{{ task.title[:30] }}{% if task.title|length > 30 %}...{% endif %}</span>
+                                                {% else %}
+                                                    <i class="fas fa-circle text-danger"></i>
+                                                    <span class="text-muted">{{ task.title[:30] }}{% if task.title|length > 30 %}...{% endif %}</span>
+                                                {% endif %}
+                                            </li>
+                                        {% endfor %}
+                                        {% if task_list.tasks|length > 3 %}
+                                            <li class="text-muted small mt-1">
+                                                <em>+ {{ task_list.tasks|length - 3 }} more task(s)</em>
+                                            </li>
+                                        {% endif %}
+                                    </ul>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="card-footer bg-light d-flex gap-2">
+                            <a 
+                                href="{{ url_for('tasks.view_list_tasks', list_id=task_list.id) }}" 
+                                class="btn btn-sm btn-primary flex-grow-1"
+                            >
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                            <form 
+                                method="POST" 
+                                action="{{ url_for('tasks.delete_list', list_id=task_list.id) }}" 
+                                style="display: inline;"
+                                onsubmit="return confirm('Delete this list and all its tasks?');"
+                            >
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info text-center" role="alert">
+            <i class="fas fa-inbox fa-2x mb-3 d-block"></i>
+            <h5>No task lists yet</h5>
+            <p class="mb-0">Create your first list to get started managing your tasks!</p>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+    .text-white-50 {
+        color: rgba(255, 255, 255, 0.5);
+    }
+</style>
+{% endblock %}
